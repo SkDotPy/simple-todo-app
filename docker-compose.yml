@@ -1,0 +1,71 @@
+services:
+  # ===== BASE DE DONNÉES =====
+  db:
+    image: mysql:8.0
+    container_name: todo-db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: tododb
+      MYSQL_USER: todouser
+      MYSQL_PASSWORD: todopass
+    ports:
+      - "3306:3306"
+    volumes:
+      # Volume persistant pour la base de données
+      - todo_db_data:/var/lib/mysql
+    # Vérifier que la DB est prête
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+    networks:
+      - todo_network
+
+  # ===== BACK-END =====
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: todo-backend
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: todouser
+      DB_PASSWORD: todopass
+      DB_NAME: tododb
+    ports:
+      - "5000:5000"
+    volumes:
+      # Volume pour le code (optionnel, pour le développement)
+      - ./backend:/app
+    networks:
+      - todo_network
+
+  # ===== FRONT-END =====
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: todo-frontend
+    restart: always
+    depends_on:
+      - backend
+    ports:
+      - "8000:8000"
+    networks:
+      - todo_network
+
+# ===== VOLUMES =====
+volumes:
+  todo_db_data:
+    driver: local
+
+# ===== RÉSEAU PERSONNALISÉ =====
+networks:
+  todo_network:
+    driver: bridge

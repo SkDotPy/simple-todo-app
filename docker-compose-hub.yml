@@ -1,0 +1,60 @@
+services:
+  # ===== BASE DE DONNÉES =====
+  db:
+    image: mysql:8.0
+    container_name: todo-db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: tododb
+      MYSQL_USER: todouser
+      MYSQL_PASSWORD: todopass
+    ports:
+      - "3306:3306"
+    volumes:
+      - todo_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+    networks:
+      - todo_network
+
+  # ===== BACK-END =====
+  backend:
+    image: skdotyml/simple-app-backend:latest
+    container_name: todo-backend
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: todouser
+      DB_PASSWORD: todopass
+      DB_NAME: tododb
+    ports:
+      - "5000:5000"
+    networks:
+      - todo_network
+
+  # ===== FRONT-END =====
+  frontend:
+    image: skdotyml/simple-app-frontend:latest
+    container_name: todo-frontend
+    restart: always
+    depends_on:
+      - backend
+    ports:
+      - "8000:8000"
+    networks:
+      - todo_network
+
+volumes:
+  todo_db_data:
+    driver: local
+
+networks:
+  todo_network:
+    driver: bridge
